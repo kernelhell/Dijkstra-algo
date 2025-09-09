@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dijkstra's Algorithm Visualizer</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body {
+font-family: 'Inter', sans-serif;
+overflow: hidden;
+}
+canvas {
+background-color: #f8fafc; /* slate-50 */
+border-radius: 0.5rem;
+cursor: crosshair;
+}
+.controls-card {
+background-color: white;
+padding: 1.5rem;
+border-radius: 0.75rem;
+box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+}
+.btn {
+padding: 0.75rem 1.5rem;
+border-radius: 0.5rem;
+font-weight: 500;
+transition: all 0.2s ease-in-out;
+cursor: pointer;
+text-align: center;
+}
+.btn-primary {
+background-color: #4f46e5; /* indigo-600 */
+color: white;
+}
+.btn-primary:hover {
+background-color: #4338ca; /* indigo-700 */
+}
+.btn-secondary {
+background-color: #e2e8f0; /* slate-200 */
+color: #1e293b; /* slate-800 */
+}
+.btn-secondary:hover {
+background-color: #cbd5e1; /* slate-300 */
+}
+.btn-danger {
+background-color: #dc2626; /* red-600 */
+color: white;
+}
+.btn-danger:hover {
+background-color: #b91c1c; /* red-700 */
+}
+.mode-btn {
+border: 2px solid transparent;
+}
+.mode-btn.active {
+border-color: #4f46e5; /* indigo-600 */
+box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.4);
+}
+.info-panel {
+min-height: 100px;
+background-color: #f1f5f9; /* slate-100 */
+border-radius: 0.5rem;
+padding: 1rem;
+font-size: 0.875rem;
+line-height: 1.25rem;
+color: #334155; /* slate-700 */
+}
+select, input {
+width: 100%;
+padding: 0.5rem;
+border-radius: 0.375rem;
+border: 1px solid #cbd5e1; /* slate-300 */
+background-color: white;
+}
+</style>
+</head>
+<body class="bg-slate-100 flex flex-col lg:flex-row h-screen p-4 gap-4">
+
+<!-- Controls Panel -->
+<div class="controls-card w-full lg:w-96 flex-shrink-0 flex flex-col gap-4">
+<h1 class="text-2xl font-bold text-slate-800">Dijkstra's Visualizer</h1>
+
+<!-- Mode Selection -->
+<div>
+<h2 class="font-semibold text-slate-700 mb-2">1. Build Your Graph</h2>
+<div class="grid grid-cols-3 gap-2">
+<button id="addNodeBtn" class="btn btn-secondary mode-btn active flex flex-col items-center justify-center p-2">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>
+<span>Add Node</span>
+</button>
+<button id="addEdgeBtn" class="btn btn-secondary mode-btn flex flex-col items-center justify-center p-2">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg>
+<span>Add Edge</span>
+</button>
+<button id="moveNodeBtn" class="btn btn-secondary mode-btn flex flex-col items-center justify-center p-2">
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l-3 3 3 3"></path><path d="M9 5l3-3 3 3"></path><path d="M15 19l-3 3-3-3"></path><path d="M19 9l3 3-3 3"></path><path d="M2 12h20"></path><path d="M12 2v20"></path></svg>
+<span>Move Node</span>
+</button>
+</div>
+</div>
+
+<!-- Algorithm Controls -->
+<div>
+<h2 class="font-semibold text-slate-700 mb-2">2. Find Shortest Path</h2>
+<div class="grid grid-cols-2 gap-4">
+<div>
+<label for="startNode" class="block text-sm font-medium text-slate-600 mb-1">Start Node</label>
+<select id="startNode"></select>
+</div>
+<div>
+<label for="endNode" class="block text-sm font-medium text-slate-600 mb-1">End Node</label>
+<select id="endNode"></select>
+</div>
+</div>
+</div>
+
+<div class="flex flex-col gap-2 mt-2">
+<button id="runBtn" class="btn btn-primary">Run Dijkstra's</button>
+<button id="resetBtn" class="btn btn-danger">Reset Graph</button>
+</div>
+
+<!-- Info Panel -->
+<div class="info-panel flex-grow">
+<h3 class="font-semibold text-slate-800 mb-1">How to use:</h3>
+<p id="infoText">
+Select 'Add Node' and click on the canvas to place nodes.
+</p>
+</div>
+
+</div>
+
+<!-- Canvas -->
+<div class="flex-grow h-full w-full">
+<canvas id="graphCanvas"></canvas>
+</div>
+
+<script>
+const canvas = document.getElementById('graphCanvas');
+const ctx = canvas.getContext('2d');
+
+const addNodeBtn = document.getElementById('addNodeBtn');
+const addEdgeBtn = document.getElementById('addEdgeBtn');
+const moveNodeBtn = document.getElementById('moveNodeBtn');
+const startNodeSelect = document.getElementById('startNode');
+const endNodeSelect = document.getElementById('endNode');
+const runBtn = document.getElementById('runBtn');
+const resetBtn = document.getElementById('resetBtn');
+const infoText = document.getElementById('infoText');
+
+let nodes = [];
+let edges = [];
+let nodeCounter = 0;
+let mode = 'addNode'; // 'addNode', 'addEdge', 'moveNode'
+
+let edgeStartNode = null;
+let movingNode = null;
+let isDragging = false;
+let startX, startY;
+
+const NODE_RADIUS = 20;
+
+function resizeCanvas() {
+const parent = canvas.parentElement;
+canvas.width = parent.clientWidth;
+canvas.height = parent.clientHeight;
+draw();
+}
+
+window.addEventListener('resize', resizeCanvas);
+
+
+function setMode(newMode) {
+mode = newMode;
+addNodeBtn.classList.toggle('active', newMode === 'addNode');
+addEdgeBtn.classList.toggle('active', newMode === 'addEdge');
+moveNodeBtn.classList.toggle('active', newMode === 'moveNode');
+edgeStartNode = null;
+
+switch(newMode) {
+case 'addNode':
+infoText.textContent = "Click on the canvas to place a new node.";
+canvas.style.cursor = 'crosshair';
+break;
+case 'addEdge':
+infoText.textContent = "Click on a start node, then an end node to create an edge.";
+canvas.style.cursor = 'pointer';
+break;
+case 'moveNode':
+infoText.textContent = "Click and drag a node to move it.";
+canvas.style.cursor = 'move';
+break;
+}
+}
+
+addNodeBtn.addEventListener('click', () => setMode('addNode'));
+addEdgeBtn.addEventListener('click', () => setMode('addEdge'));
+moveNodeBtn.addEventListener('click', () => setMode('moveNode'));
+
+function updateNodeSelectors() {
+startNodeSelect.innerHTML = '';
+endNodeSelect.innerHTML = '';
+nodes.forEach(node => {
+const option1 = document.createElement('option');
+option1.value = node.id;
+option1.textContent = `Node ${node.id}`;
+startNodeSelect.appendChild(option1);
+
+const option2 = document.createElement('option');
+option2.value = node.id;
+option2.textContent = `Node ${node.id}`;
+endNodeSelect.appendChild(option2);
+});
+}
+
+function drawNode(node) {
+ctx.beginPath();
+ctx.arc(node.x, node.y, NODE_RADIUS, 0, Math.PI * 2);
+
+// Node styling based on state
+ctx.fillStyle = '#fff'; // Default
+if (node.isStart) ctx.fillStyle = '#22c55e'; // green-500
+if (node.isEnd) ctx.fillStyle = '#ef4444'; // red-500
+if (node.isPath) ctx.fillStyle = '#3b82f6'; // blue-500
+if (node.isVisited) ctx.fillStyle = '#a78bfa'; // violet-400
+
+ctx.fill();
+ctx.strokeStyle = '#334155'; // slate-700
+ctx.lineWidth = 2;
+if (node === edgeStartNode) {
+ctx.strokeStyle = '#4f46e5'; // indigo-600
+ctx.lineWidth = 4;
+}
+ctx.stroke();
+
+ctx.fillStyle = '#1e293b'; // slate-800
+ctx.font = '14px Inter';
+ctx.textAlign = 'center';
+ctx.textBaseline = 'middle';
+ctx.fillText(node.id, node.x, node.y);
+}
+
+function drawEdge(edge) {
+const start = nodes.find(n => n.id === edge.from);
+const end = nodes.find(n => n.id === edge.to);
+
+if (!start || !end) return;
+
+// Arrow drawing logic
+const headlen = 10;
+const angle = Math.atan2(end.y - start.y, end.x - start.x);
+
+const dx = end.x - start.x;
+const dy = end.y - start.y;
+const dist = Math.sqrt(dx * dx + dy * dy);
+
+const t = NODE_RADIUS / dist;
+const startX = start.x + dx * t;
+const startY = start.y + dy * t;
+const endX = end.x - dx * t;
+const endY = end.y - dy * t;
+
+ctx.beginPath();
+ctx.moveTo(startX, startY);
+ctx.lineTo(endX, endY);
+
+ctx.strokeStyle = edge.isPath ? '#3b82f6' : '#94a3b8'; // blue-500 for path, slate-400 default
+ctx.lineWidth = edge.isPath ? 4 : 2;
+ctx.stroke();
+
+// Arrow head
+ctx.beginPath();
+ctx.moveTo(endX, endY);
+ctx.lineTo(endX - headlen * Math.cos(angle - Math.PI / 6), endY - headlen * Math.sin(angle - Math.PI / 6));
+ctx.moveTo(endX, endY);
+ctx.lineTo(endX - headlen * Math.cos(angle + Math.PI / 6), endY - headlen * Math.sin(angle + Math.PI / 6));
+ctx.stroke();
+
+
+// Weight text
+const midX = start.x + (end.x - start.x) / 2;
+const midY = start.y + (end.y - start.y) / 2;
+ctx.fillStyle = '#0f172a'; // slate-900
+ctx.font = '12px Inter';
+ctx.textAlign = 'center';
+ctx.textBaseline = 'bottom';
+// Simple background for text
+const text = edge.weight.toString();
+const textWidth = ctx.measureText(text).width;
+ctx.fillStyle = 'rgba(248, 250, 252, 0.7)'; // slate-50 with transparency
+ctx.fillRect(midX - textWidth / 2 - 2, midY - 14, textWidth + 4, 14);
+
+ctx.fillStyle = '#0f172a'; // slate-900
+ctx.fillText(text, midX, midY);
+}
+
+function draw() {
+ctx.clearRect(0, 0, canvas.width, canvas.height);
+edges.forEach(drawEdge);
+nodes.forEach(drawNode);
+}
+
+function getMousePos(evt) {
+const rect = canvas.getBoundingClientRect();
+return {
+x: evt.clientX - rect.left,
+y: evt.clientY - rect.top
+};
+}
+
+function getNodeAtPos(x, y) {
+return nodes.find(node => {
+const dist = Math.sqrt((node.x - x) ** 2 + (node.y - y) ** 2);
+return dist < NODE_RADIUS;
+});
+}
+
+// --- Event Handlers ---
+canvas.addEventListener('mousedown', (e) => {
+const { x, y } = getMousePos(e);
+const clickedNode = getNodeAtPos(x, y);
+
+if (mode === 'moveNode' && clickedNode) {
+movingNode = clickedNode;
+isDragging = true;
+startX = x;
+startY = y;
+}
+});
+
+canvas.addEventListener('mousemove', (e) => {
+if (isDragging && movingNode) {
+const { x, y } = getMousePos(e);
+movingNode.x += x - startX;
+movingNode.y += y - startY;
+startX = x;
+startY = y;
+draw();
+}
+});
+
+canvas.addEventListener('mouseup', (e) => {
+isDragging = false;
+movingNode = null;
+});
+
+canvas.addEventListener('click', (e) => {
+const { x, y } = getMousePos(e);
+const clickedNode = getNodeAtPos(x, y);
+
+if (mode === 'addNode') {
+// Prevent nodes from overlapping
+if (!clickedNode) {
+nodes.push({ id: nodeCounter++, x, y });
+updateNodeSelectors();
+draw();
+}
+} else if (mode === 'addEdge') {
+if (clickedNode) {
+if (!edgeStartNode) {
+edgeStartNode = clickedNode;
+infoText.textContent = `Selected Node ${edgeStartNode.id}. Click another node to form an edge.`;
+} else if (edgeStartNode !== clickedNode) {
+const weight = parseInt(prompt(`Enter weight for edge from ${edgeStartNode.id} to ${clickedNode.id}:`), 10);
+if (!isNaN(weight) && weight > 0) {
+// Check if edge already exists
+const existingEdge = edges.find(edge => edge.from === edgeStartNode.id && edge.to === clickedNode.id);
+if (!existingEdge) {
+edges.push({ from: edgeStartNode.id, to: clickedNode.id, weight: weight });
+} else {
+alert("An edge between these two nodes already exists.");
+}
+edgeStartNode = null;
+setMode('addEdge'); // Reset info text
+} else {
+alert('Please enter a valid positive number for the weight.');
+}
+}
+} else {
+edgeStartNode = null; // Deselect if clicking on empty space
+}
+draw();
+}
+});
+
+// --- Dijkstra's Algorithm Logic ---
+async function dijkstra() {
+const startId = parseInt(startNodeSelect.value);
+const endId = parseInt(endNodeSelect.value);
+
+if (isNaN(startId) || isNaN(endId)) {
+infoText.textContent = 'Please select a valid start and end node.';
+return;
+}
+
+// Reset node states before running
+nodes.forEach(n => {
+n.isStart = n.id === startId;
+n.isEnd = n.id === endId;
+n.isPath = false;
+n.isVisited = false;
+});
+edges.forEach(e => e.isPath = false);
+draw();
+
+const distances = {};
+const prev = {};
+const pq = new PriorityQueue();
+
+nodes.forEach(node => {
+distances[node.id] = Infinity;
+prev[node.id] = null;
+});
+
+distances[startId] = 0;
+pq.enqueue(startId, 0);
+
+infoText.textContent = `Starting Dijkstra's from Node ${startId}...`;
+
+while (!pq.isEmpty()) {
+const { element: u } = pq.dequeue();
+const uNode = nodes.find(n => n.id === u);
+
+if (uNode) {
+uNode.isVisited = true;
+}
+
+draw();
+await new Promise(r => setTimeout(r, 400)); // Animation delay
+
+if (u === endId) break;
+
+const neighbors = edges.filter(edge => edge.from === u);
+for (const edge of neighbors) {
+const v = edge.to;
+const alt = distances[u] + edge.weight;
+if (alt < distances[v]) {
+distances[v] = alt;
+prev[v] = u;
+pq.enqueue(v, alt);
+}
+}
+}
+
+// Reconstruct path
+let current = endId;
+const path = [];
+while (current !== null && prev[current] !== undefined) {
+path.unshift(current);
+const prevNode = prev[current];
+if (prevNode !== null) {
+const pathEdge = edges.find(e => e.from === prevNode && e.to === current);
+if (pathEdge) pathEdge.isPath = true;
+}
+current = prev[current];
+}
+path.unshift(startId);
+
+if (distances[endId] === Infinity) {
+infoText.textContent = `No path found from Node ${startId} to Node ${endId}.`;
+} else {
+infoText.textContent = `Shortest path found! Cost: ${distances[endId]}.`;
+path.forEach(nodeId => {
+const node = nodes.find(n => n.id === nodeId);
+if (node) {
+node.isPath = true;
+}
+});
+}
+draw();
+}
+
+runBtn.addEventListener('click', dijkstra);
+
+resetBtn.addEventListener('click', () => {
+nodes = [];
+edges = [];
+nodeCounter = 0;
+edgeStartNode = null;
+movingNode = null;
+updateNodeSelectors();
+setMode('addNode');
+draw();
+});
+
+
+// Simple Priority Queue implementation for Dijkstra
+class PriorityQueue {
+constructor() {
+this.collection = [];
+}
+enqueue(element, priority) {
+const queueElement = { element, priority };
+if (this.isEmpty()) {
+this.collection.push(queueElement);
+} else {
+let added = false;
+for (let i = 0; i < this.collection.length; i++) {
+if (queueElement.priority < this.collection[i].priority) {
+this.collection.splice(i, 0, queueElement);
+added = true;
+break;
+}
+}
+if (!added) {
+this.collection.push(queueElement);
+}
+}
+}
+dequeue() {
+return this.collection.shift();
+}
+isEmpty() {
+return this.collection.length === 0;
+}
+}
+
+// Initial setup
+resizeCanvas();
+setMode('addNode');
+</script>
+</body>
+</html>
